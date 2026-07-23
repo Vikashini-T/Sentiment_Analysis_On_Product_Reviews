@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment Analysis | Home</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="app-bg">
+    <nav class="navbar navbar-expand-lg app-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-semibold" href="{{ url_for('home') }}">Sentiment Analytics</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{{ url_for('home') }}">Home</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.path == '/dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.path == '/history' %}active{% endif %}" href="{{ url_for('history') }}">History</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-5">
+        <section class="hero-shell mb-4">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-7">
+                    <span class="eyebrow">Consumer reviews</span>
+                    <h1 class="display-6 fw-semibold mb-3 mt-3">Sentiment-based product review analysis.</h1>
+                    <p class="lead text-secondary mb-0">Analyze a single review, paste a batch, or upload TXT/CSV files. If your uploaded CSV includes a rating column, the dashboard adds rating-aware charts without mixing those results into lifetime history.</p>
+                </div>
+                <div class="col-lg-5">
+                    <div class="hero-metric-card">
+                        <div class="metric-chip">SVM ModelS</div>
+                        <div class="metric-grid mt-4">
+                            <div>
+                                <p class="metric-label">Amamzon dataset</p>
+                            </div>
+                            <div>
+                                <p class="metric-label">Analytics</p>
+                                <p class="metric-value">Sentiment + Rating</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {% if error %}
+        <div class="alert alert-danger shadow-sm border-0">{{ error }}</div>
+        {% endif %}
+
+        <section class="row g-4">
+            <div class="col-12 col-xl-4">
+                <div class="card app-card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="section-icon bg-success-subtle text-success">1</div>
+                        <h2 class="h5 mt-3">Single Review Analysis</h2>
+                        <p class="text-secondary">Run the model on one review and store the prediction in history.</p>
+                        <form action="{{ url_for('analyze_single') }}" method="post">
+                            <label for="review" class="form-label fw-semibold">Product Review</label>
+                            <textarea id="review" name="review" class="form-control form-control-lg" rows="7" placeholder="This product exceeded my expectations..." required>{{ single_review }}</textarea>
+                            <button type="submit" class="btn btn-primary w-100 mt-3">Analyze Review</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-xl-4">
+                <div class="card app-card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="section-icon bg-warning-subtle text-warning">2</div>
+                        <h2 class="h5 mt-3">Batch Text Analysis</h2>
+                        <p class="text-secondary">Paste multiple reviews separated by new lines for quick bulk prediction.</p>
+                        <form action="{{ url_for('analyze_batch') }}" method="post">
+                            <label for="reviews" class="form-label fw-semibold">Reviews</label>
+                            <textarea id="reviews" name="reviews" class="form-control form-control-lg" rows="7" placeholder="Review 1&#10;Review 2&#10;Review 3" required>{{ batch_reviews }}</textarea>
+                            <button type="submit" class="btn btn-primary w-100 mt-3">Analyze Batch</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-xl-4">
+                <div class="card app-card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="section-icon bg-info-subtle text-info">3</div>
+                        <h2 class="h5 mt-3">File Upload Analysis</h2>
+                        <p class="text-secondary">Upload <code>.txt</code> or <code>.csv</code>. Rating-aware analytics activate when a rating column exists.</p>
+                        <form action="{{ url_for('analyze_upload') }}" method="post" enctype="multipart/form-data">
+                            <label for="review_file" class="form-label fw-semibold">Upload File</label>
+                            <input id="review_file" name="review_file" class="form-control form-control-lg" type="file" accept=".txt,.csv" required>
+                            <button type="submit" class="btn btn-primary w-100 mt-3">Analyze File</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {% if analysis %}
+        <section class="card app-card border-0 shadow-lg mt-5">
+            <div class="card-body p-4 p-lg-5">
+                <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-center">
+                    <div>
+                        <span class="badge rounded-pill result-badge">{{ analysis.title }}</span>
+                        <h2 class="h4 mt-3 mb-2">{{ analysis.overall_feedback }}</h2>
+                        <p class="text-secondary mb-0">
+                            {% if analysis.source == 'upload' %}
+                            Session analytics are based only on the uploaded file and are not stored in lifetime history.
+                            {% elif analysis.source == 'batch' %}
+                            Batch statistics below are based on the current pasted review set.
+                            {% else %}
+                            Result shown for the most recent review analysis.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#sentimentModal">Sentiment Popup</button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Open Dashboard</a>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-4">
+                    <div class="col-6 col-lg">
+                        <div class="mini-stat h-100">
+                            <span class="mini-stat-label">Total Reviews</span>
+                            <strong>{{ analysis.total }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="mini-stat h-100">
+                            <span class="mini-stat-label text-success">Positive</span>
+                            <strong>{{ analysis.counts['Positive'] }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="mini-stat h-100">
+                            <span class="mini-stat-label text-warning">Neutral</span>
+                            <strong>{{ analysis.counts['Neutral'] }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="mini-stat h-100">
+                            <span class="mini-stat-label text-danger">Negative</span>
+                            <strong>{{ analysis.counts['Negative'] }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg">
+                        <div class="mini-stat h-100">
+                            <span class="mini-stat-label">Average Rating</span>
+                            {% if analysis.average_rating is not none %}
+                            <strong>{{ analysis.average_rating }}/5</strong>
+                            <div class="star-badge mt-2">
+                                {% for _ in range(analysis.average_rating|round(0, 'common')|int) %}
+                                <i class="bi bi-star-fill"></i>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <strong>N/A</strong>
+                            <div class="star-badge star-badge-muted mt-2"><i class="bi bi-stars"></i> No ratings</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-4 align-items-stretch mt-1">
+                    <div class="col-12 col-lg-5">
+                        <div class="mini-popup-card h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h3 class="h6 mb-0">Sentiment Overview</h3>
+                                <span class="summary-pill">{{ analysis.total }} reviews</span>
+                            </div>
+                            <div class="small-chart-wrap">
+                                <canvas
+                                    id="miniPieChart"
+                                    data-labels='{{ analysis.labels | tojson | safe }}'
+                                    data-counts='{{ analysis.chart_counts | tojson | safe }}'
+                                    data-colors='{{ analysis.chart_colors | tojson | safe }}'></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-7">
+                        <div class="result-list-card h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h3 class="h6 mb-0">Predicted Review Results</h3>
+                                {% if analysis.has_ratings %}
+                                <span class="star-badge"><i class="bi bi-star-fill"></i> Rated upload detected</span>
+                                {% endif %}
+                            </div>
+                            <div class="result-list">
+                                {% for item in analysis.results %}
+                                <div class="result-item">
+                                    <div class="d-flex flex-column gap-3">
+                                        <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                                            <p class="mb-0 flex-grow-1">{{ item.review }}</p>
+                                            <span class="badge rounded-pill
+                                                {% if item.sentiment == 'Positive' %}text-bg-success
+                                                {% elif item.sentiment == 'Negative' %}text-bg-danger
+                                                {% else %}text-bg-warning{% endif %}">
+                                                {{ item.sentiment }}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                                            {% if item.rating %}
+                                            <span class="star-badge">
+                                                {% for _ in range(item.rating) %}
+                                                <i class="bi bi-star-fill"></i>
+                                                {% endfor %}
+                                                <span>{{ item.rating }}/5</span>
+                                            </span>
+                                            {% else %}
+                                            <span class="star-badge star-badge-muted"><i class="bi bi-stars"></i> Predicted only</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="modal fade" id="sentimentModal" tabindex="-1" aria-labelledby="sentimentModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content sentiment-modal">
+                    <div class="modal-header border-0 pb-0">
+                        <div>
+                            <span class="eyebrow">Sentiment popup</span>
+                            <h2 class="modal-title h4 mt-2" id="sentimentModalLabel">{{ analysis.title }}</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body pt-3">
+                        <div class="modal-summary-card mb-4">
+                            <div>
+                                <p class="text-secondary mb-1">Overall Feedback</p>
+                                <h3 class="h5 mb-0">{{ analysis.overall_feedback }}</h3>
+                            </div>
+                            <div class="text-lg-end mt-3 mt-lg-0">
+                                <p class="text-secondary mb-1">Average Rating</p>
+                                {% if analysis.average_rating is not none %}
+                                <div class="star-badge">
+                                    {% for _ in range(analysis.average_rating|round(0, 'common')|int) %}
+                                    <i class="bi bi-star-fill"></i>
+                                    {% endfor %}
+                                    <span>{{ analysis.average_rating }}/5</span>
+                                </div>
+                                {% else %}
+                                <div class="star-badge star-badge-muted"><i class="bi bi-stars"></i> No ratings</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-6 col-md-3">
+                                <div class="mini-stat h-100">
+                                    <span class="mini-stat-label">Total</span>
+                                    <strong>{{ analysis.total }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mini-stat h-100">
+                                    <span class="mini-stat-label text-success">Positive</span>
+                                    <strong>{{ analysis.counts['Positive'] }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mini-stat h-100">
+                                    <span class="mini-stat-label text-warning">Neutral</span>
+                                    <strong>{{ analysis.counts['Neutral'] }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="mini-stat h-100">
+                                    <span class="mini-stat-label text-danger">Negative</span>
+                                    <strong>{{ analysis.counts['Negative'] }}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="result-list">
+                            {% for item in analysis.results %}
+                            <div class="result-item">
+                                <div class="d-flex justify-content-between gap-3 flex-wrap">
+                                    <div class="flex-grow-1">
+                                        <p class="mb-2">{{ item.review }}</p>
+                                        {% if item.rating %}
+                                        <span class="star-badge">
+                                            {% for _ in range(item.rating) %}
+                                            <i class="bi bi-star-fill"></i>
+                                            {% endfor %}
+                                            <span>{{ item.rating }}/5</span>
+                                        </span>
+                                        {% else %}
+                                        <span class="star-badge star-badge-muted"><i class="bi bi-stars"></i> Predicted only</span>
+                                        {% endif %}
+                                    </div>
+                                    <span class="badge rounded-pill
+                                        {% if item.sentiment == 'Positive' %}text-bg-success
+                                        {% elif item.sentiment == 'Negative' %}text-bg-danger
+                                        {% else %}text-bg-warning{% endif %}">
+                                        {{ item.sentiment }}
+                                    </span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </main>
+
+    <script>
+        const miniChart = document.getElementById("miniPieChart");
+        if (miniChart) {
+            new Chart(miniChart, {
+                type: "pie",
+                data: {
+                    labels: JSON.parse(miniChart.dataset.labels || "[]"),
+                    datasets: [{
+                        data: JSON.parse(miniChart.dataset.counts || "[]"),
+                        backgroundColor: JSON.parse(miniChart.dataset.colors || "[]"),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: "bottom"
+                        }
+                    }
+                }
+            });
+        }
+
+        const sentimentModal = document.getElementById("sentimentModal");
+        if (sentimentModal) {
+            const modal = new bootstrap.Modal(sentimentModal);
+            modal.show();
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
